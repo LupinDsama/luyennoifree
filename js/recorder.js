@@ -18,6 +18,8 @@ const Recorder = (() => {
   const $recStatus = document.getElementById('recorder-status');
   const $canvas = document.getElementById('waveform');
   const $metaDuration = document.getElementById('meta-duration');
+  const $btnPlay = document.getElementById('btn-play');
+  const $btnDownload = document.getElementById('btn-download');
 
   let recordedBlob = null;
   let audioUrl = null;
@@ -200,6 +202,8 @@ const Recorder = (() => {
         : isStopped ? 'Đã ghi xong' : 'Chưa ghi âm';
       $recStatus.className = 'recorder-status' + (isRecording ? ' recording' : '');
     }
+    if ($btnPlay) $btnPlay.disabled = !isStopped;
+    if ($btnDownload) $btnDownload.disabled = !isStopped;
   }
 
   // ---------- Event listeners (nút dừng thủ công) ----------
@@ -212,6 +216,14 @@ const Recorder = (() => {
         startRecord();
       }
     });
+  }
+
+  if ($btnPlay) {
+    $btnPlay.addEventListener('click', play);
+  }
+
+  if ($btnDownload) {
+    $btnDownload.addEventListener('click', download);
   }
 
   const api = {

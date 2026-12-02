@@ -696,6 +696,114 @@ body {
 }
 .toast.show { opacity: 1; }
 
+/* ---------- Mode selection ---------- */
+.mode-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-lg);
+  margin-bottom: var(--space-lg);
+  box-shadow: var(--color-shadow);
+}
+
+.mode-title {
+  font-size: 1.1rem;
+  font-weight: 800;
+  margin-bottom: 1rem;
+  color: var(--color-text);
+}
+
+.mode-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.mode-btn {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  text-align: left;
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.mode-btn:hover { background: #f8fafc; border-color: var(--color-brand); }
+
+.mode-icon {
+  font-size: 1.75rem;
+  flex-shrink: 0;
+}
+
+.mode-info strong {
+  display: block;
+  font-size: 1rem;
+  color: var(--color-text);
+}
+
+.mode-info span {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.btn-block { width: 100%; }
+
+/* ---------- Part grid ---------- */
+.part-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+.part-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  text-align: left;
+}
+
+.part-btn:hover { background: #f8fafc; border-color: var(--color-brand); }
+
+.part-badge {
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: #eff6ff;
+  color: var(--color-accent);
+  border: 1px solid #bfdbfe;
+  flex-shrink: 0;
+}
+
+.part-label {
+  font-weight: 700;
+  color: var(--color-text);
+  font-size: 1rem;
+}
+
+.part-time {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.mt-large { margin-top: var(--space-lg); }
+
+/* ---------- Next zone ---------- */
+.next-zone {
+  margin-top: 1.5rem;
+  text-align: center;
+}
+
+/* ---------- Exit test button ---------- */
+#btn-exit-test {
+  align-self: flex-start;
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 768px) {
   .shell { padding: var(--space-md) 1rem; }

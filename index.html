@@ -27,14 +27,35 @@
 
   <!-- ===== Main canvas: một cột tập trung ===== -->
   <main class="shell">
-    <!-- Màn hình khởi động -->
+    <!-- Màn hình khởi động + chọn chế độ -->
     <section class="screen screen-start active" id="screen-start">
       <div class="hero">
         <h1 class="hero-title">Thi nói IELTS trực tuyến</h1>
         <p class="hero-desc">
-          Hoàn thành 3 phần thi (Part 1 → Part 2 → Part 3) liên tiếp. Mỗi phần: đọc câu hỏi,
-          đếm ngược 2 giây, ghi âm, rồi nhận chấm điểm từ Gemini AI.
+          Chọn chế độ luyện tập: thi từng phần riêng lẻ, hoặc thi đầy đủ 3 phần liên tiếp.
+          Mỗi phần: đọc câu hỏi → đếm ngược 2 giây → ghi âm tự động → chấm điểm Gemini AI.
         </p>
+
+        <div class="mode-card">
+          <h3 class="mode-title">Chọn chế độ thi</h3>
+          <div class="mode-options">
+            <button class="btn btn-outline btn-block mode-btn" id="btn-mode-single" data-mode="single">
+              <span class="mode-icon">🎯</span>
+              <div class="mode-info">
+                <strong>Thi từng phần</strong>
+                <span>Chọn Part 1, 2 hoặc 3 để luyện tập riêng lẻ</span>
+              </div>
+            </button>
+            <button class="btn btn-outline btn-block mode-btn" id="btn-mode-full" data-mode="full">
+              <span class="mode-icon">🏁</span>
+              <div class="mode-info">
+                <strong>Thi full 3 phần</strong>
+                <span>Part 1 → Part 2 → Part 3 liên tiếp, xem tổng hợp kết quả</span>
+              </div>
+            </button>
+          </div>
+        </div>
+
         <div class="hero-stats">
           <div class="stat">
             <span class="stat-value">3</span>
@@ -49,7 +70,32 @@
             <span class="stat-label">Đếm ngược trước khi nói</span>
           </div>
         </div>
-        <button class="btn btn-primary btn-large" id="btn-start-test">Bắt đầu thi</button>
+      </div>
+    </section>
+
+    <!-- Chọn part cụ thể (khi chọn chế độ từng phần) -->
+    <section class="screen screen-part-select" id="screen-part-select" style="display:none;">
+      <div class="hero">
+        <h1 class="hero-title">Chọn phần thi</h1>
+        <p class="hero-desc">Chọn một phần để bắt đầu luyện tập.</p>
+        <div class="part-grid">
+          <button class="btn btn-outline btn-block part-btn" data-part="part1">
+            <span class="part-badge">Part 1</span>
+            <span class="part-label">Giao lưu &amp; Câu hỏi ngắn</span>
+            <span class="part-time">4–5 phút</span>
+          </button>
+          <button class="btn btn-outline btn-block part-btn" data-part="part2">
+            <span class="part-badge">Part 2</span>
+            <span class="part-label">Bài nói theo thẻ gợi ý</span>
+            <span class="part-time">3–4 phút</span>
+          </button>
+          <button class="btn btn-outline btn-block part-btn" data-part="part3">
+            <span class="part-badge">Part 3</span>
+            <span class="part-label">Thảo luận sâu rộng</span>
+            <span class="part-time">4–5 phút</span>
+          </button>
+        </div>
+        <button class="btn btn-secondary btn-large mt-large" id="btn-back-to-start">← Về trang chủ</button>
       </div>
     </section>
 
@@ -58,6 +104,7 @@
       <div class="test-header">
         <span class="part-badge" id="part-badge">Part 1</span>
         <span class="question-number" id="question-number">Câu 1</span>
+        <button class="btn btn-icon" id="btn-exit-test" title="Thoát">✕</button>
       </div>
 
       <!-- Câu hỏi -->
@@ -98,6 +145,8 @@
             <span class="rec-icon">⏹</span>
             <span class="rec-label">Dừng ghi âm</span>
           </button>
+          <button class="btn btn-outline btn-sm" id="btn-play" disabled>Phát lại</button>
+          <button class="btn btn-outline btn-sm" id="btn-download" disabled>Tải xuống</button>
         </div>
 
         <div class="recorder-meta">
@@ -111,13 +160,18 @@
         <button class="btn btn-outline btn-large" id="btn-phoneme">Soi âm vị chi tiết</button>
       </div>
 
-      <!-- Thông báo kết thúc -->
+      <!-- Thông báo kết thúc (chỉ cho full mode) -->
       <div class="finish-zone" id="finish-zone" style="display:none;">
         <div class="finish-card">
           <h2 class="finish-title">Hoàn thành toàn bộ 3 phần</h2>
           <p class="finish-desc">Bạn đã hoàn thành Part 1, Part 2 và Part 3. Xem kết quả chi tiết bên dưới.</p>
           <button class="btn btn-primary btn-large" id="btn-view-results">Xem kết quả tổng hợp</button>
         </div>
+      </div>
+
+      <!-- Nút tiếp theo (chỉ cho full mode) -->
+      <div class="next-zone" id="next-zone" style="display:none;">
+        <button class="btn btn-primary btn-large" id="btn-next-part">Tiếp phần tiếp theo</button>
       </div>
     </section>
 
@@ -145,7 +199,7 @@
 
       <div class="result-actions">
         <button class="btn btn-outline" id="btn-save-profile">Lưu hồ sơ</button>
-        <button class="btn btn-secondary" id="btn-back-to-start">Về trang chủ</button>
+        <button class="btn btn-secondary" id="btn-back-to-start-result">Về trang chủ</button>
       </div>
     </section>
   </main>

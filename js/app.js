@@ -1,11 +1,13 @@
 /* =====================================================================
-   app.js — Luồng thi IELTS: Part 1 → Part 2 → Part 3 (lần lượt)
-   Mỗi phần: đọc câu hỏi → bấm "Sẵn sàng" → đếm ngược 2 giây → ghi âm tự động
-   → dừng tự động → chấm điểm → sang phần tiếp theo.
+   app.js — Luồng thi IELTS: hỗ trợ 2 chế độ
+   1. Thi từng part lẻ (single): chọn Part 1/2/3, làm 1 phần rồi dừng
+   2. Thi full 3 phần (full): Part 1 → Part 2 → Part 3 liên tiếp
+   Mỗi phần: đọc câu hỏi → bấm "Sẵn sàng" → countdown 2s → ghi âm tự động
+   → dừng tự động → chấm điểm.
    ===================================================================== */
 
 const App = (() => {
-  // ---------- Dữ liệu câu hỏi (1 câu mỗi phần) ----------
+  // ---------- Dữ liệu câu hỏi ----------
   const QUESTIONS = {
     part1: {
       title: 'Part 1 — Giao lưu & Câu hỏi ngắn',
@@ -35,9 +37,10 @@ const App = (() => {
 
   // ---------- Trạng thái ----------
   let state = {
-    currentPartIndex: 0,
+    mode: null, // 'single' | 'full'
     currentPart: null,
-    history: [], // kết quả từng phần
+    currentPartIndex: 0,
+    history: [],
     userProfile: JSON.parse(localStorage.getItem('ielts_user_profile') || null) || {
       name: '',
       targetBand: 7.0,
@@ -45,17 +48,25 @@ const App = (() => {
     phonemeStats: JSON.parse(localStorage.getItem('ielts_phoneme_stats') || {}),
     currentResult: null,
     isAssessing: false,
+    autoAdvance: false, // chỉ true trong full mode
   };
 
   // ---------- Tham chiếu DOM ----------
   const els = {
     // Screens
     screenStart: document.getElementById('screen-start'),
+    screenPartSelect: document.getElementById('screen-part-select'),
     screenTest: document.getElementById('screen-test'),
     screenResult: document.getElementById('screen-result'),
     // Topbar
     progressText: document.getElementById('progress-text'),
     progressFill: document.getElementById('progress-fill'),
+    // Mode selection
+    btnModeSingle: document.getElementById('btn-mode-single'),
+    btnModeFull: document.getElementById('btn-mode-full'),
+    // Part select
+    partBtns: document.querySelectorAll('.part-btn'),
+    btnBackToStartSelect: document.getElementById('btn-back-to-start'),
     // Test
     partBadge: document.getElementById('part-badge'),
     questionNumber: document.getElementById('question-number'),
@@ -70,16 +81,22 @@ const App = (() => {
     metaDuration: document.getElementById('meta-duration'),
     actionZone: document.getElementById('action-zone'),
     finishZone: document.getElementById('finish-zone'),
+    nextZone: document.getElementById('next-zone'),
     btnStartTest: document.getElementById('btn-start-test'),
     btnReady: null, // tạo động
     btnAssess: document.getElementById('btn-assess'),
     btnPhoneme: document.getElementById('btn-phoneme'),
     btnViewResults: document.getElementById('btn-view-results'),
+    btnNextPart: document.getElementById('btn-next-part'),
+    btnExitTest: document.getElementById('btn-exit-test'),
     // Result
     resultOverallValue: document.getElementById('result-overall-value'),
     resultGrid: document.getElementById('result-grid'),
     phonemeSection: document.getElementById('phoneme-section'),
     phonemeList: document.getElementById('phoneme-list'),
+    btnRestart: document.getElementById('btn-restart'),
+    btnSaveProfile: document.getElementById('btn-save-profile'),
+    btnBackToStartResult: document.getElementById('btn-back-to-start-result'),
     // Modal
     modalProfile: document.getElementById('modal-profile'),
     inputUserName: document.getElementById('input-user-name'),
@@ -87,29 +104,73 @@ const App = (() => {
     btnModalSave: document.getElementById('btn-modal-save'),
     btnModalCancel: document.getElementById('btn-modal-cancel'),
     btnModalClose: document.getElementById('btn-modal-close'),
-    // Misc
-    btnRestart: document.getElementById('btn-restart'),
-    btnSaveProfile: document.getElementById('btn-save-profile'),
-    btnBackToStart: document.getElementById('btn-back-to-start'),
   };
 
   // ---------- Khởi tạo ----------
   function init() {
-    // Bắt đầu thi
-    els.btnStartTest.addEventListener('click', () => startTest());
+    // Chọn chế độ
+    els.btnModeSingle.addEventListener('click', () => {
+      state.mode = 'single';
+      state.autoAdvance = false;
+      showScreen('screen-part-select');
+    });
+    els.btnModeFull.addEventListener('click', () => {
+      state.mode = 'full';
+      state.autoAdvance = true;
+      state.currentPartIndex = 0;
+      state.history = [];
+      showScreen('screen-test');
+      updateProgress(0);
+      loadPart(0);
+    });
+
+    // Chọn part cụ thể
+    els.partBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const part = btn.dataset.part;
+        state.mode = 'single';
+        state.autoAdvance = false;
+        state.currentPartIndex = PART_ORDER.indexOf(part);
+        state.history = [];
+        showScreen('screen-test');
+        updateProgress(0);
+        loadPart(state.currentPartIndex);
+      });
+    });
+
+    // Quay lại từ màn hình chọn part
+    els.btnBackToStartSelect.addEventListener('click', () => {
+      showScreen('screen-start');
+    });
+
+    // Thoát test
+    els.btnExitTest.addEventListener('click', () => {
+      showScreen('screen-start');
+      Recorder.reset();
+    });
 
     // Chấm điểm phần này
     els.btnAssess.addEventListener('click', () => assessCurrentPart());
     els.btnPhoneme.addEventListener('click', () => assessPhonemeCurrentPart());
 
-    // Xem kết quả tổng hợp
+    // Xem kết quả tổng hợp (full mode)
     els.btnViewResults.addEventListener('click', () => showResults());
+
+    // Tiếp phần tiếp theo (full mode)
+    els.btnNextPart.addEventListener('click', () => {
+      const nextIdx = state.currentPartIndex + 1;
+      if (nextIdx < PART_ORDER.length) {
+        loadPart(nextIdx);
+      } else {
+        showFinishZone();
+      }
+    });
 
     // Làm lại
     els.btnRestart.addEventListener('click', () => restart());
 
     // Về trang chủ
-    els.btnBackToStart.addEventListener('click', () => backToStart());
+    els.btnBackToStartResult.addEventListener('click', () => restart());
 
     // Modal hồ sơ
     els.btnSaveProfile.addEventListener('click', () => {
@@ -129,7 +190,6 @@ const App = (() => {
 
     // Recorder callbacks
     Recorder.onDataReady((blob) => {
-      // Đã ghi xong, chờ người dùng bấm chấm điểm
       if (els.actionZone) els.actionZone.style.display = 'flex';
       showToast('Đã ghi âm xong. Bạn có thể chấm điểm phần này.');
     });
@@ -139,28 +199,38 @@ const App = (() => {
       showRecorderZone(false);
       if (els.actionZone) els.actionZone.style.display = 'flex';
     });
-
-    // Hiển thị hồ sơ nếu đã lưu
-    if (state.userProfile.name) {
-      // có thể hiển thị chào mừng ở đây nếu muốn
-    }
   }
 
-  // ---------- Bắt đầu thi ----------
-  function startTest() {
-    state.currentPartIndex = 0;
-    state.history = [];
-    els.screenStart.style.display = 'none';
-    els.screenTest.style.display = 'block';
-    els.screenResult.style.display = 'none';
-    updateProgress(0);
-    loadPart(0);
+  // ---------- Quay đổi màn hình ----------
+  function showScreen(screenId) {
+    [els.screenStart, els.screenPartSelect, els.screenTest, els.screenResult].forEach((s) => {
+      if (s) s.style.display = 'none';
+    });
+    const target = document.getElementById(screenId);
+    if (target) target.style.display = 'block';
+  }
+
+  // ---------- Cập nhật tiến độ ----------
+  function updateProgress(pct) {
+    if (els.progressFill) els.progressFill.style.width = `${pct}%`;
+    if (els.progressText) {
+      if (state.mode === 'full') {
+        const completed = state.history.length;
+        els.progressText.textContent = completed >= PART_ORDER.length
+          ? 'Hoàn thành'
+          : `Đang thi ${completed + 1}/${PART_ORDER.length}`;
+      } else {
+        els.progressText.textContent = state.currentPart ? `Đang thi ${state.currentPart.toUpperCase()}` : 'Chưa bắt đầu';
+      }
+    }
   }
 
   // ---------- Tải một phần thi ----------
   function loadPart(index) {
     if (index >= PART_ORDER.length) {
-      showFinishZone();
+      if (state.mode === 'full') {
+        showFinishZone();
+      }
       return;
     }
 
@@ -168,14 +238,14 @@ const App = (() => {
     state.currentPart = partKey;
     const q = QUESTIONS[partKey];
 
-    // Cập nhật header
+    // Header
     if (els.partBadge) els.partBadge.textContent = q.title;
-    if (els.questionNumber) els.questionNumber.textContent = `Câu ${index + 1}`;
+    if (els.questionNumber) els.questionNumber.textContent = state.mode === 'full' ? `Câu ${index + 1}` : 'Câu 1';
 
-    // Cập nhật nội dung câu hỏi
+    // Nội dung câu hỏi
     if (els.questionText) els.questionText.textContent = q.text || '';
 
-    // Cue card cho Part 2
+    // Cue card Part 2
     if (els.cueInline && els.cueMain && els.cueBullets) {
       if (partKey === 'part2') {
         els.cueInline.style.display = 'block';
@@ -189,36 +259,41 @@ const App = (() => {
     // Reset UI phần thi
     resetPartUI();
 
-    // Tự động hiển thị nút "Sẵn sàng" sau 1 giây (để người dùng đọc câu hỏi)
+    // Tự động hiện nút "Sẵn sàng" sau 1 giây
     setTimeout(() => {
       showReadyButton();
     }, 1000);
   }
 
   function resetPartUI() {
-    if (els.countdownOverlay) els.countdownOverlay.style.display = 'none';
-    if (els.recorderZone) els.recorderZone.style.display = 'none';
+    hideCountdown();
+    showRecorderZone(false);
     if (els.actionZone) els.actionZone.style.display = 'none';
     if (els.finishZone) els.finishZone.style.display = 'none';
+    if (els.nextZone) els.nextZone.style.display = 'none';
     Recorder.reset();
     if (els.metaDuration) els.metaDuration.textContent = '00:00';
+    hideReadyButton();
   }
 
+  // ---------- Nút "Sẵn sàng" ----------
   function showReadyButton() {
-    // Tạo nút "Sẵn sàng" nếu chưa có
     if (!els.btnReady) {
       els.btnReady = document.createElement('button');
       els.btnReady.className = 'btn btn-primary btn-large';
       els.btnReady.textContent = 'Sẵn sàng — bắt đầu đếm ngược';
       els.btnReady.style.marginTop = '1.5rem';
       els.btnReady.style.width = '100%';
-      // Chèn vào sau question card / cue card
       const questionCard = document.querySelector('.question-card');
-      questionCard.parentNode.insertBefore(els.btnReady, questionCard.nextSibling);
+      if (questionCard && questionCard.parentNode) {
+        questionCard.parentNode.insertBefore(els.btnReady, questionCard.nextSibling);
+      }
     }
-    els.btnReady.style.display = 'block';
-    els.btnReady.disabled = false;
-    els.btnReady.onclick = () => startCountdown();
+    if (els.btnReady) {
+      els.btnReady.style.display = 'block';
+      els.btnReady.disabled = false;
+      els.btnReady.onclick = () => startCountdown();
+    }
   }
 
   function hideReadyButton() {
@@ -250,17 +325,16 @@ const App = (() => {
     if (els.countdownOverlay) els.countdownOverlay.style.display = 'none';
   }
 
-  // ---------- Ghi âm phần hiện tại ----------
+  // ---------- Ghi âm ----------
   function startRecordingCurrentPart() {
-    const partKey = state.currentPart;
-    const q = QUESTIONS[partKey];
+    const q = QUESTIONS[state.currentPart];
     const speakTime = q.speakTime || 60;
 
     if (els.recorderStatus) {
       els.recorderStatus.textContent = 'MIC ON — Nói rõ ràng vào micro';
       els.recorderStatus.className = 'recorder-status recording';
     }
-    if (els.recorderZone) els.recorderZone.style.display = 'block';
+    showRecorderZone(true);
 
     Recorder.startRecord();
 
@@ -276,8 +350,16 @@ const App = (() => {
       els.recorderStatus.textContent = 'Đã ghi xong';
       els.recorderStatus.className = 'recorder-status';
     }
+    showRecorderZone(false);
     if (els.actionZone) els.actionZone.style.display = 'flex';
+    if (state.mode === 'full') {
+      if (els.nextZone) els.nextZone.style.display = 'block';
+    }
     showToast('Đã ghi âm xong phần này.');
+  }
+
+  function showRecorderZone(show) {
+    if (els.recorderZone) els.recorderZone.style.display = show ? 'block' : 'none';
   }
 
   // ---------- Chấm điểm ----------
@@ -290,49 +372,49 @@ const App = (() => {
     }
 
     state.isAssessing = true;
-    if (els.btnAssess) {
-      els.btnAssess.disabled = true;
-      els.btnAssess.textContent = 'Đang chấm điểm...';
-    }
+    setAssessLoading(true);
 
     try {
-      const partKey = state.currentPart;
-      const partLabel = partKey === 'part1' ? 'Part 1'
-        : partKey === 'part2' ? 'Part 2' : 'Part 3';
+      const partLabel = state.currentPart === 'part1' ? 'Part 1'
+        : state.currentPart === 'part2' ? 'Part 2' : 'Part 3';
 
       const result = await GeminiService.assess(blob, partLabel, '');
-      result.part = partKey;
-      result.demo = !result.demo === undefined ? false : result.demo;
+      result.part = state.currentPart;
+      result.demo = result.demo === undefined ? false : result.demo;
 
       state.currentResult = result;
       state.history.push(result);
 
-      // Hiển thị kết quả phần vừa thi
-      renderPartResult(result);
-
       // Cập nhật tiến độ
       const completed = state.history.length;
-      updateProgress((completed / PART_ORDER.length) * 100);
+      updateProgress((completed / (state.mode === 'full' ? PART_ORDER.length : 1)) * 100);
 
-      // Chuyển sang phần tiếp theo sau 2 giây
-      setTimeout(() => {
-        if (completed < PART_ORDER.length) {
-          loadPart(completed);
-        } else {
-          showFinishZone();
-        }
-      }, 2000);
+      // Hiển thị kết quả phần vừa thi ngay tại đây
+      showPartResult(result);
 
-      showToast(`Đã chấm điểm ${partLabel}.`);
+      if (state.mode === 'single') {
+        // Trong chế độ single: hiện nút về trang chủ
+        if (els.actionZone) els.actionZone.style.display = 'none';
+        if (els.nextZone) els.nextZone.style.display = 'none';
+        showToast(`Đã chấm điểm ${partLabel}.`);
+      } else {
+        // Trong chế độ full: chờ 2s rồi sang phần tiếp theo
+        setTimeout(() => {
+          const nextIdx = state.currentPartIndex + 1;
+          if (nextIdx < PART_ORDER.length) {
+            loadPart(nextIdx);
+          } else {
+            showFinishZone();
+          }
+        }, 2000);
+        showToast(`Đã chấm điểm ${partLabel}.`);
+      }
     } catch (err) {
       console.error(err);
       showToast(err.message || 'Không thể chấm điểm.', 'error');
     } finally {
       state.isAssessing = false;
-      if (els.btnAssess) {
-        els.btnAssess.disabled = false;
-        els.btnAssess.textContent = 'Chấm điểm phần này';
-      }
+      setAssessLoading(false);
     }
   }
 
@@ -344,20 +426,14 @@ const App = (() => {
     }
 
     state.isAssessing = true;
-    if (els.btnPhoneme) {
-      els.btnPhoneme.disabled = true;
-      els.btnPhoneme.textContent = 'Đang phân tích...';
-    }
+    setAssessLoading(true);
 
     try {
-      const partKey = state.currentPart;
-      const q = QUESTIONS[partKey];
+      const q = QUESTIONS[state.currentPart];
       const referenceText = q.text || q.cue || '';
 
       const words = await PhonemeService.assess(blob, referenceText);
       renderPhonemeHint(words);
-
-      // Cập nhật thống kê phoneme
       updatePhonemeStats(words);
 
       showToast('Đã phân tích âm vị!');
@@ -366,43 +442,81 @@ const App = (() => {
       showToast(err.message || 'Không thể phân tích âm vị.', 'error');
     } finally {
       state.isAssessing = false;
-      if (els.btnPhoneme) {
-        els.btnPhoneme.disabled = false;
-        els.btnPhoneme.textContent = 'Soi âm vị chi tiết';
-      }
+      setAssessLoading(false);
+    }
+  }
+
+  function setAssessLoading(loading) {
+    if (els.btnAssess) {
+      els.btnAssess.disabled = loading;
+      els.btnAssess.textContent = loading ? 'Đang chấm điểm...' : 'Chấm điểm phần này';
+    }
+    if (els.btnPhoneme) {
+      els.btnPhoneme.disabled = loading;
+      els.btnPhoneme.textContent = loading ? 'Đang phân tích...' : 'Soi âm vị chi tiết';
     }
   }
 
   // ---------- Hiển thị kết quả một phần ----------
-  function renderPartResult(result) {
-    // Temporarily show a small result card or toast
-    // The full result is shown at the end
-    // For now, we just store and move on
+  function showPartResult(result) {
+    // Tạo hoặc cập nhật thẻ kết quả ngắn gọn ngay dưới action zone
+    let resultEl = document.getElementById('part-result-card');
+    if (!resultEl) {
+      resultEl = document.createElement('div');
+      resultEl.id = 'part-result-card';
+      resultEl.className = 'result-item';
+      const actionZone = document.getElementById('action-zone');
+      if (actionZone && actionZone.parentNode) {
+        actionZone.parentNode.insertBefore(resultEl, actionZone.nextSibling);
+      }
+    }
+
+    const criteria = result.criteria || [];
+    const fc = criteria.find((c) => c.name === 'Fluency & Coherence');
+    const lr = criteria.find((c) => c.name === 'Lexical Resource');
+    const gr = criteria.find((c) => c.name === 'Grammatical Range & Accuracy');
+    const pr = criteria.find((c) => c.name === 'Pronunciation');
+
+    const partLabel = result.part === 'part1' ? 'Part 1'
+      : result.part === 'part2' ? 'Part 2' : 'Part 3';
+
+    resultEl.innerHTML = `
+      <div>
+        <div class="result-item-name">${partLabel} — Điểm: ${result.overall_band?.toFixed(1) || '—'}</div>
+        <div style="font-size:0.8rem;color:var(--color-text-muted);">${result.demo ? 'Chế độ demo' : 'Thực'}</div>
+      </div>
+      <div class="result-item-bar">
+        <div class="result-item-fill" style="width:${((result.overall_band||0)/9)*100}%"></div>
+      </div>
+      <div class="result-item-score">
+        FC ${fc?.score?.toFixed(1)||'—'} · LR ${lr?.score?.toFixed(1)||'—'} ·
+        GR ${gr?.score?.toFixed(1)||'—'} · PR ${pr?.score?.toFixed(1)||'—'}
+      </div>
+    `;
+    resultEl.style.display = 'flex';
   }
 
-  // ---------- Hiển thị khu vực hoàn thành ----------
+  // ---------- Vùng hoàn thành (full mode) ----------
   function showFinishZone() {
     if (els.actionZone) els.actionZone.style.display = 'none';
     if (els.recorderZone) els.recorderZone.style.display = 'none';
     if (els.countdownOverlay) els.countdownOverlay.style.display = 'none';
+    if (els.nextZone) els.nextZone.style.display = 'none';
     if (els.finishZone) els.finishZone.style.display = 'block';
     updateProgress(100);
   }
 
-  // ---------- Hiển thị kết quả tổng hợp ----------
+  // ---------- Kết quả tổng hợp ----------
   function showResults() {
-    els.screenTest.style.display = 'none';
-    els.screenResult.style.display = 'block';
+    showScreen('screen-result');
     updateProgress(100);
 
-    // Tính điểm tổng thể (trung bình)
     const bands = state.history.map((h) => h.overall_band).filter((b) => b != null);
     const overall = bands.length > 0
       ? (bands.reduce((a, b) => a + b, 0) / bands.length).toFixed(1)
       : '—';
     if (els.resultOverallValue) els.resultOverallValue.textContent = overall;
 
-    // Render từng phần
     if (els.resultGrid) {
       els.resultGrid.innerHTML = state.history.map((r, i) => {
         const partLabel = r.part === 'part1' ? 'Part 1'
@@ -436,7 +550,6 @@ const App = (() => {
       }).join('');
     }
 
-    // Phoneme insights
     if (state.phonemeStats && Object.keys(state.phonemeStats).length > 0) {
       els.phonemeSection.style.display = 'block';
       const entries = Object.entries(state.phonemeStats)
@@ -453,20 +566,6 @@ const App = (() => {
       }
     } else {
       els.phonemeSection.style.display = 'none';
-    }
-  }
-
-  // ---------- Progress ----------
-  function updateProgress(pct) {
-    if (els.progressFill) els.progressFill.style.width = `${pct}%`;
-    if (els.progressText) {
-      if (pct >= 100) els.progressText.textContent = 'Hoàn thành';
-      else if (state.currentPart) {
-        const idx = PART_ORDER.indexOf(state.currentPart);
-        els.progressText.textContent = `Đang thi ${idx + 1}/${PART_ORDER.length}`;
-      } else {
-        els.progressText.textContent = 'Chưa bắt đầu';
-      }
     }
   }
 
@@ -488,22 +587,19 @@ const App = (() => {
   }
 
   function renderPhonemeHint(words) {
-    // Hiển thị gợi ý drill ngay tại đây (có thể mở rộng)
     console.log('Phoneme words:', words);
   }
 
   // ---------- Restart / Back ----------
   function restart() {
+    state.mode = null;
+    state.currentPart = null;
     state.currentPartIndex = 0;
     state.history = [];
-    els.screenResult.style.display = 'none';
-    els.screenStart.style.display = 'block';
+    showScreen('screen-start');
     updateProgress(0);
     Recorder.reset();
-  }
-
-  function backToStart() {
-    restart();
+    hideReadyButton();
   }
 
   // ---------- Utils ----------
