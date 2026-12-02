@@ -1,0 +1,11 @@
+name = "luyennoifree"
+compatibility_date = "2026-12-02"
+
+[observability]
+enabled = true
+
+[[pages_functions]]
+namespace = "api"
+
+[vars]
+GEMINI_MODEL = "gemini-2.0-flash-exp"
