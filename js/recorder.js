@@ -1,10 +1,9 @@
 /* =====================================================================
    recorder.js — Thu âm trình duyệt (MediaRecorder) + Web Audio waveform
-   Tuân thủ kế hoạch Giai đoạn 1: MediaRecorder API + Web Audio API
+   Hỗ trợ điều khiển tự động: startRecord() / stopRecord()
    ===================================================================== */
 
 const Recorder = (() => {
-  // Trạng thái
   let mediaRecorder = null;
   let audioChunks = [];
   let stream = null;
@@ -14,47 +13,41 @@ const Recorder = (() => {
   let startTime = null;
   let timerId = null;
 
-  // Các phần tử DOM
   const $btnRecord = document.getElementById('btn-record');
   const $recLabel = document.getElementById('rec-label');
   const $recStatus = document.getElementById('recorder-status');
   const $canvas = document.getElementById('waveform');
   const $metaDuration = document.getElementById('meta-duration');
-  const $btnPlay = document.getElementById('btn-play');
-  const $btnDownload = document.getElementById('btn-download');
-  const $btnAssess = document.getElementById('btn-assess');
-  const $btnPhoneme = document.getElementById('btn-phoneme');
 
-  let recordedBlob = null; // Blob ghi âm hiện tại
-  let audioUrl = null;     // URL lưu trữ để phát lại (không bị revoke sớm)
+  let recordedBlob = null;
+  let audioUrl = null;
 
-  // Khởi tạo AudioContext cho vẽ waveform
+  // Callbacks bên ngoài
+  let onDataReady = null;   // Gọi khi đã có blob
+  let onError = null;       // Gọi khi lỗi
+
   function initAudioContext() {
     if (!audioCtx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       audioCtx = new Ctx();
     }
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume();
-    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
   }
 
-  // Kiểm tra secure context (MediaRecorder yêu cầu HTTPS hoặc localhost)
   function isSecureContext() {
-    return window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:';
+    return window.isSecureContext || location.hostname === 'localhost'
+      || location.hostname === '127.0.0.1' || location.protocol === 'file:';
   }
 
-  // Bắt đầu ghi âm
-  async function start() {
+  async function startRecord() {
     if (!isSecureContext()) {
-      showToast('Ghi âm yêu cầu kết nối bảo mật (HTTPS), localhost hoặc mở file trực tiếp.');
+      if (onError) onError('Ghi âm yêu cầu HTTPS hoặc localhost.');
       return;
     }
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       initAudioContext();
 
-      // Tiết lập analyser để vẽ waveform thời gian thực
       const source = audioCtx.createMediaStreamSource(stream);
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 2048;
@@ -70,62 +63,53 @@ const Recorder = (() => {
       mediaRecorder.onstop = () => {
         recordedBlob = new Blob(audioChunks, { type: 'audio/webm' });
         audioChunks = [];
-        // Tạo URL duy trì cho phát lại
         if (audioUrl) URL.revokeObjectURL(audioUrl);
         audioUrl = URL.createObjectURL(recordedBlob);
         stopTimer();
         stopVisualizer();
         setUIState('stopped');
-        enableAssessButtons();
-        showToast('Đã ghi âm xong. Bạn có thể phát lại hoặc chấm điểm.');
+        if (onDataReady) onDataReady(recordedBlob);
       };
 
       mediaRecorder.onerror = (e) => {
-        console.error('Lỗi MediaRecorder:', e);
-        showToast('Lỗi khi ghi âm. Vui lòng thử lại.');
+        console.error('MediaRecorder error:', e);
+        if (onError) onError('Lỗi khi ghi âm.');
         stop();
       };
 
-      mediaRecorder.start(100); // lấy dữ liệu mỗi 100ms
+      mediaRecorder.start(100);
       startTime = Date.now();
       startTimer();
       startVisualizer();
       setUIState('recording');
-      showToast('Đang ghi âm... Nói rõ ràng vào micro.')
     } catch (err) {
-      console.error('Không truy cập được micro:', err);
-      showToast('Không thể truy cập micro. Vui lòng cho phép quyền ghi âm.');
+      console.error('Không truy cập micro:', err);
+      if (onError) onError('Không thể truy cập micro. Vui lòng cho phép quyền ghi âm.');
       setUIState('idle');
     }
   }
 
-  // Dừng ghi âm
-  function stop() {
+  function stopRecord() {
     if (mediaRecorder && mediaRecorder.state !== 'inactive') {
       mediaRecorder.stop();
     }
     if (stream) {
-      stream.getTracks().forEach((track) => track.stop());
+      stream.getTracks().forEach((t) => t.stop());
       stream = null;
     }
   }
 
-  // Tạo URL để phát lại / tải
   function getAudioUrl() {
     if (!recordedBlob) return null;
-    if (!audioUrl) {
-      audioUrl = URL.createObjectURL(recordedBlob);
-    }
+    if (!audioUrl) audioUrl = URL.createObjectURL(recordedBlob);
     return audioUrl;
   }
 
-  // Phát lại bản ghi (fix: không revoke URL ngay lập tức)
   function play() {
     if (!recordedBlob) return;
     const url = getAudioUrl();
     const audio = new Audio(url);
     audio.play().catch(() => {});
-    // Revoke URL sau khi phát xong hoặc có lỗi để tránh rò rỉ bộ nhớ
     audio.onended = () => URL.revokeObjectURL(audio);
     audio.onerror = () => URL.revokeObjectURL(audio);
   }
@@ -141,7 +125,6 @@ const Recorder = (() => {
     document.body.removeChild(a);
   }
 
-  // ---------- Visualizer ----------
   function startVisualizer() {
     if (!analyser) return;
     const ctx = $canvas.getContext('2d');
@@ -159,15 +142,12 @@ const Recorder = (() => {
     function draw() {
       animationId = requestAnimationFrame(draw);
       analyser.getByteTimeDomainData(dataArray);
-
       ctx.clearRect(0, 0, width, height);
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#2563eb';
       ctx.beginPath();
-
       const sliceWidth = width * 1.0 / bufferLength;
       let x = 0;
-
       for (let i = 0; i < bufferLength; i++) {
         const v = dataArray[i] / 128.0;
         const y = (v * height) / 2;
@@ -182,16 +162,12 @@ const Recorder = (() => {
   }
 
   function stopVisualizer() {
-    if (animationId) {
-      cancelAnimationFrame(animationId);
-      animationId = null;
-    }
+    if (animationId) { cancelAnimationFrame(animationId); animationId = null; }
     const ctx = $canvas.getContext('2d');
     const rect = $canvas.getBoundingClientRect();
     ctx.clearRect(0, 0, rect.width, rect.height);
   }
 
-  // ---------- Timer ----------
   function startTimer() {
     timerId = setInterval(() => {
       const ms = Date.now() - startTime;
@@ -211,62 +187,50 @@ const Recorder = (() => {
     return `${m}:${s}`;
   }
 
-  // ---------- UI state ----------
   function setUIState(state) {
     const isRecording = state === 'recording';
     const isStopped = state === 'stopped';
-    const isIdle = state === 'idle';
-
-    $btnRecord.classList.toggle('recording', isRecording);
-    $recLabel.textContent = isRecording ? 'Đang ghi âm...' : isStopped ? 'Xem lại bản ghi' : 'Bắt đầu phiên';
-    $recStatus.textContent = isRecording ? 'MIC ON — Ghi âm trực tiếp' : isStopped ? 'Đã ghi xong' : 'Chưa ghi âm';
-    $btnRecord.disabled = false;
-
-    $btnPlay.disabled = !isStopped;
-    $btnDownload.disabled = !isStopped;
-    $btnAssess.disabled = !isStopped;
-    $btnPhoneme.disabled = !isStopped;
-  }
-
-  function enableAssessButtons() {
-    $btnAssess.disabled = false;
-    $btnPhoneme.disabled = false;
-  }
-
-  function disableAssessButtons() {
-    $btnAssess.disabled = true;
-    $btnPhoneme.disabled = true;
-  }
-
-  // ---------- Event listeners ----------
-  $btnRecord.addEventListener('click', () => {
-    if (mediaRecorder && mediaRecorder.state === 'recording') {
-      stop();
-      setUIState('stopped');
-    } else {
-      disableAssessButtons();
-      start();
+    if ($btnRecord) {
+      $btnRecord.classList.toggle('recording', isRecording);
+      $btnRecord.disabled = false;
     }
-  });
+    if ($recLabel) $recLabel.textContent = isRecording ? 'Đang ghi âm...' : isStopped ? 'Xem lại bản ghi' : 'Bắt đầu phiên';
+    if ($recStatus) {
+      $recStatus.textContent = isRecording ? 'MIC ON — Nói rõ ràng vào micro'
+        : isStopped ? 'Đã ghi xong' : 'Chưa ghi âm';
+      $recStatus.className = 'recorder-status' + (isRecording ? ' recording' : '');
+    }
+  }
 
-  $btnPlay.addEventListener('click', play);
-  $btnDownload.addEventListener('click', download);
+  // ---------- Event listeners (nút dừng thủ công) ----------
+  if ($btnRecord) {
+    $btnRecord.addEventListener('click', () => {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        stopRecord();
+        setUIState('stopped');
+      } else {
+        startRecord();
+      }
+    });
+  }
 
-  // Trả về API public (gán vào window để app.js truy cập)
   const api = {
     getBlob: () => recordedBlob,
-    getAudioUrl: getAudioUrl,
+    getAudioUrl,
+    startRecord,
+    stopRecord,
+    play,
+    download,
+    onDataReady: (cb) => { onDataReady = cb; },
+    onError: (cb) => { onError = cb; },
     reset: () => {
       recordedBlob = null;
-      if (audioUrl) {
-        URL.revokeObjectURL(audioUrl);
-        audioUrl = null;
-      }
+      if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = null; }
       stopVisualizer();
       const ctx = $canvas.getContext('2d');
       const rect = $canvas.getBoundingClientRect();
       ctx.clearRect(0, 0, rect.width, rect.height);
-      $metaDuration.textContent = '00:00';
+      if ($metaDuration) $metaDuration.textContent = '00:00';
       setUIState('idle');
     },
     isRecording: () => mediaRecorder ? mediaRecorder.state === 'recording' : false,

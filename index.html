@@ -3,242 +3,158 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Luyện nói IELTS — Thực hành nói trực tuyến</title>
-  <meta name="description" content="Website luyện nói IELTS trực tiếp trên trình duyệt, nhận xét giọng nói và đo lường âm học vi mô miễn phí." />
+  <title>Luyện nói IELTS — Thi trực tuyến</title>
+  <meta name="description" content="Website luyện nói IELTS trực tiếp trên trình duyệt, nhận xét giọng nói và đo lường âm học vi mô." />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
 
-  <!-- ===== Thanh điều hướng & ngữ cảnh trên cùng ===== -->
+  <!-- ===== Topbar tối giản ===== -->
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
         <span class="brand-mark">IELTS</span>
         <span class="brand-name">Luyện nói</span>
       </div>
-      <div class="topbar-right">
-        <div class="user-profile">
-          <span class="user-greeting" id="user-greeting">Xin chào!</span>
-          <span class="target-band">Band mục tiêu: <span id="target-band">7.0</span></span>
+      <div class="progress-wrap">
+        <span class="progress-text" id="progress-text">Chưa bắt đầu</span>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill"></div>
         </div>
-        <span class="chip status-chip" id="status-chip">Sẵn sàng</span>
-        <div class="demo-indicator" id="demo-indicator" style="display:none;">
-          <span class="demo-text">Chưa có API key — chạy chế độ demo</span>
-        </div>
-        <button class="btn btn-icon" id="btn-settings" title="Cài đặt">⚙</button>
       </div>
     </div>
   </header>
 
-  <!-- ===== Bố cục chính: cột trái + khu vực chính ===== -->
-  <div class="shell">
-    <!-- Cột trái / Khu vực mục tiêu & lịch sử -->
-    <aside class="sidebar">
-      <div class="sidebar-section">
-        <h2 class="section-title">Chọn phần thi</h2>
-        <nav class="parts-menu" aria-label="Phần thi IELTS">
-          <button class="part-item active" data-part="part1" aria-pressed="true">
-            <span class="part-badge">Part 1</span>
-            <span class="part-label">Giao lưu &amp; Câu hỏi ngắn</span>
-            <span class="part-time">4–5 phút</span>
-          </button>
-          <button class="part-item" data-part="part2" aria-pressed="false">
-            <span class="part-badge">Part 2</span>
-            <span class="part-label">Bài nói theo thẻ gợi ý</span>
-            <span class="part-time">3–4 phút</span>
-          </button>
-          <button class="part-item" data-part="part3" aria-pressed="false">
-            <span class="part-badge">Part 3</span>
-            <span class="part-label">Thảo luận sâu rộng</span>
-            <span class="part-time">4–5 phút</span>
-          </button>
-        </nav>
-      </div>
-
-      <div class="sidebar-section">
-        <h2 class="section-title">Lịch sử gần đây</h2>
-        <div class="history-list" id="history-list">
-          <p class="empty-history">Chưa có phiên luyện nào.</p>
-        </div>
-        <button class="btn btn-secondary btn-sm" id="btn-clear-history" style="width:100%; margin-top:0.5rem;">Xóa lịch sử</button>
-      </div>
-
-      <div class="sidebar-section">
-        <h2 class="section-title">Thống kê âm vị</h2>
-        <div id="phoneme-stats">
-          <p class="empty-history">Chưa có dữ liệu âm vị sai.</p>
-        </div>
-      </div>
-    </aside>
-
-    <!-- Khu vực chính (Main Canvas) -->
-    <main class="main">
-      <!-- Phần câu hỏi / prompt -->
-      <section class="prompt-card">
-        <div class="prompt-header">
-          <span class="prompt-kind" id="prompt-kind">Part 1 — Giao lưu</span>
-          <button class="btn btn-secondary btn-sm" id="btn-next-question" disabled>Câu hỏi khác</button>
-        </div>
-        <div class="prompt-body">
-          <p class="prompt-text" id="prompt-text">Nhấn "Bắt đầu phiên" để nhận câu hỏi đầu tiên.</p>
-        </div>
-        <div class="prompt-footer">
-          <span class="band-chip" id="band-chip">—</span>
-        </div>
-
-        <!-- Timer Part 2 (chỉ hiển thị khi chọn Part 2) -->
-        <div class="timer-wrap" id="timer-wrap" style="display:none;">
-          <div class="timer-header">
-            <span class="timer-label" id="timer-label">Thời gian chuẩn bị</span>
-            <button class="btn btn-secondary btn-sm" id="btn-start-timer" disabled>Bắt đầu chuẩn bị (60s)</button>
+  <!-- ===== Main canvas: một cột tập trung ===== -->
+  <main class="shell">
+    <!-- Màn hình khởi động -->
+    <section class="screen screen-start active" id="screen-start">
+      <div class="hero">
+        <h1 class="hero-title">Thi nói IELTS trực tuyến</h1>
+        <p class="hero-desc">
+          Hoàn thành 3 phần thi (Part 1 → Part 2 → Part 3) liên tiếp. Mỗi phần: đọc câu hỏi,
+          đếm ngược 2 giây, ghi âm, rồi nhận chấm điểm từ Gemini AI.
+        </p>
+        <div class="hero-stats">
+          <div class="stat">
+            <span class="stat-value">3</span>
+            <span class="stat-label">Phần thi</span>
           </div>
-          <div class="timer-display">
-            <span class="timer-value" id="timer-value">00:00</span>
+          <div class="stat">
+            <span class="stat-value">4</span>
+            <span class="stat-label">Tiêu chí chấm</span>
           </div>
-          <div class="timer-progress-wrap">
-            <div class="timer-progress" id="timer-progress"></div>
+          <div class="stat">
+            <span class="stat-value">2s</span>
+            <span class="stat-label">Đếm ngược trước khi nói</span>
           </div>
         </div>
-      </section>
+        <button class="btn btn-primary btn-large" id="btn-start-test">Bắt đầu thi</button>
+      </div>
+    </section>
 
-      <!-- Khu vực ghi âm & trực quan hóa -->
-      <section class="recorder-card">
+    <!-- Màn hình thi: câu hỏi + chuẩn bị + ghi âm -->
+    <section class="screen screen-test" id="screen-test" style="display:none;">
+      <div class="test-header">
+        <span class="part-badge" id="part-badge">Part 1</span>
+        <span class="question-number" id="question-number">Câu 1</span>
+      </div>
+
+      <!-- Câu hỏi -->
+      <div class="question-card">
+        <div class="question-text" id="question-text">—</div>
+        <!-- Part 2 cue card nội tuyến -->
+        <div class="cue-inline" id="cue-inline" style="display:none;">
+          <div class="cue-title">Thẻ gợi ý (Cue Card)</div>
+          <div class="cue-main" id="cue-main"></div>
+          <ul class="cue-bullets" id="cue-bullets"></ul>
+        </div>
+      </div>
+
+      <!-- Countdown overlay -->
+      <div class="countdown-overlay" id="countdown-overlay">
+        <div class="countdown-circle">
+          <span class="countdown-number" id="countdown-number">2</span>
+        </div>
+        <span class="countdown-label">Chuẩn bị nói...</span>
+      </div>
+
+      <!-- Khu vực ghi âm -->
+      <div class="recorder-zone" id="recorder-zone" style="display:none;">
         <div class="recorder-header">
-          <h3 class="recorder-title">Ghi âm câu trả lời</h3>
-          <span class="recorder-status" id="recorder-status">Chưa ghi âm</span>
+          <h3 class="recorder-title">Đang ghi âm</h3>
+          <span class="recorder-status" id="recorder-status">MIC ON — Nói rõ ràng vào micro</span>
         </div>
 
-        <!-- Waveform canvas -->
         <div class="waveform-wrap">
-          <canvas id="waveform" width="700" height="120"></canvas>
+          <canvas id="waveform" width="700" height="100"></canvas>
           <div class="waveform-overlay" id="waveform-overlay">
-            <span class="overlay-text">Kéo/Xem đoạn ghi âm</span>
+            <span class="overlay-text">Đang ghi âm...</span>
           </div>
         </div>
 
-        <!-- Điều khiển ghi âm -->
         <div class="recorder-controls">
-          <button class="btn btn-record" id="btn-record" title="Bắt đầu ghi âm">
-            <span class="rec-icon">⏺</span>
-            <span class="rec-label" id="rec-label">Bắt đầu phiên</span>
+          <button class="btn btn-record" id="btn-record" title="Dừng ghi âm">
+            <span class="rec-icon">⏹</span>
+            <span class="rec-label">Dừng ghi âm</span>
           </button>
-          <button class="btn btn-secondary btn-sm" id="btn-play" disabled>Phát lại</button>
-          <button class="btn btn-secondary btn-sm" id="btn-download" disabled>Tải xuống</button>
         </div>
 
         <div class="recorder-meta">
           <span class="meta-item" id="meta-duration">00:00</span>
-          <span class="meta-divider">|</span>
-          <span class="meta-item" id="meta-format">webm</span>
         </div>
-      </section>
+      </div>
 
-      <!-- Nút chấm điểm chính -->
-      <section class="action-card">
-        <div class="action-card-body">
-          <h3 class="action-title">Nhận xét giọng nói</h3>
-          <p class="action-desc" id="action-desc">
-            Sau khi ghi âm, nhấn nút dưới để gửi mẫu nói lên Gemini API và nhận điểm IELTS ước lượng.
-          </p>
-          <button class="btn btn-primary btn-large" id="btn-assess" disabled>
-            <span class="assess-icon">🧠</span>
-            <span class="assess-label">Chấm điểm IELTS tổng thể</span>
-          </button>
-          <button class="btn btn-outline btn-sm" id="btn-phoneme" disabled>
-            <span class="assess-icon">🔤</span>
-            <span class="assess-label">Soi âm vị chi tiết (Phoneme)</span>
-          </button>
+      <!-- Nút chấm điểm (hiện sau khi ghi xong) -->
+      <div class="action-zone" id="action-zone" style="display:none;">
+        <button class="btn btn-primary btn-large" id="btn-assess">Chấm điểm phần này</button>
+        <button class="btn btn-outline btn-large" id="btn-phoneme">Soi âm vị chi tiết</button>
+      </div>
+
+      <!-- Thông báo kết thúc -->
+      <div class="finish-zone" id="finish-zone" style="display:none;">
+        <div class="finish-card">
+          <h2 class="finish-title">Hoàn thành toàn bộ 3 phần</h2>
+          <p class="finish-desc">Bạn đã hoàn thành Part 1, Part 2 và Part 3. Xem kết quả chi tiết bên dưới.</p>
+          <button class="btn btn-primary btn-large" id="btn-view-results">Xem kết quả tổng hợp</button>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- Kết quả chấm điểm -->
-      <section class="result-card" id="result-card" style="display:none;">
-        <div class="result-header">
-          <h2 class="result-title">Kết quả đánh giá</h2>
-          <button class="btn btn-icon btn-close-result" id="btn-close-result">×</button>
-        </div>
+    <!-- Màn hình kết quả -->
+    <section class="screen screen-result" id="screen-result" style="display:none;">
+      <div class="result-header">
+        <h1 class="result-title">Kết quả thi nói</h1>
+        <button class="btn btn-icon" id="btn-restart">Làm lại</button>
+      </div>
 
-        <div class="result-grid">
-          <!-- Tổng điểm -->
-          <div class="result-band">
-            <span class="band-label">Điểm tổng thể (Band)</span>
-            <span class="band-value" id="result-band-value">—</span>
-          </div>
+      <div class="result-overall">
+        <span class="overall-label">Điểm tổng thể (Band)</span>
+        <span class="overall-value" id="result-overall-value">—</span>
+      </div>
 
-          <!-- 4 tiêu chí -->
-          <div class="criteria-list">
-            <div class="criteria-item">
-              <span class="criteria-name">Fluency &amp; Coherence</span>
-              <div class="criteria-bar">
-                <div class="criteria-fill" id="fill-fc"></div>
-              </div>
-              <span class="criteria-score" id="score-fc">—</span>
-            </div>
-            <div class="criteria-item">
-              <span class="criteria-name">Lexical Resource</span>
-              <div class="criteria-bar">
-                <div class="criteria-fill" id="fill-lr"></div>
-              </div>
-              <span class="criteria-score" id="score-lr">—</span>
-            </div>
-            <div class="criteria-item">
-              <span class="criteria-name">Grammatical Range</span>
-              <div class="criteria-bar">
-                <div class="criteria-fill" id="fill-gr"></div>
-              </div>
-              <span class="criteria-score" id="score-gr">—</span>
-            </div>
-            <div class="criteria-item">
-              <span class="criteria-name">Pronunciation</span>
-              <div class="criteria-bar">
-                <div class="criteria-fill" id="fill-pr"></div>
-              </div>
-              <span class="criteria-score" id="score-pr">—</span>
-            </div>
-          </div>
-        </div>
+      <div class="result-grid" id="result-grid">
+        <!-- Được render bởi JS -->
+      </div>
 
-        <!-- Transcript -->
-        <div class="result-section">
-          <h4 class="section-sub">Bản chép lời (Transcript)</h4>
-          <div class="transcript-box" id="transcript-box">—</div>
-        </div>
+      <!-- Phoneme insights -->
+      <div class="result-section phoneme-section" id="phoneme-section" style="display:none;">
+        <h2 class="section-title">Âm vị cần cải thiện</h2>
+        <div class="phoneme-list" id="phoneme-list"></div>
+      </div>
 
-        <!-- Lỗi nổi bật -->
-        <div class="result-section">
-          <h4 class="section-sub">Lỗi ngữ pháp / từ vựng nổi bật</h4>
-          <div class="errors-box" id="errors-box">—</div>
-        </div>
+      <div class="result-actions">
+        <button class="btn btn-outline" id="btn-save-profile">Lưu hồ sơ</button>
+        <button class="btn btn-secondary" id="btn-back-to-start">Về trang chủ</button>
+      </div>
+    </section>
+  </main>
 
-        <!-- Bản nâng cấp câu trả lời -->
-        <div class="result-section">
-          <h4 class="section-sub">Bản nâng cấp câu trả lời (Band 7.5–8.0+)</h4>
-          <div class="upgrade-box" id="upgrade-box">—</div>
-        </div>
-
-        <!-- Gợi ý drill âm (tích hợp phoneme) -->
-        <div class="result-section phoneme-hint" id="phoneme-hint" style="display:none;">
-          <h4 class="section-sub">Gợi ý sửa khẩu hình &amp; Drill ngắn</h4>
-          <div class="drill-box" id="drill-box">—</div>
-        </div>
-      </section>
-
-    </main>
-  </div>
-
-  <!-- ===== Modal cài đặt API ===== -->
-  <dialog class="modal" id="modal-settings">
+  <!-- ===== Modal hồ sơ cá nhân ===== -->
+  <dialog class="modal" id="modal-profile">
     <div class="modal-content">
       <button class="modal-close" id="btn-modal-close">×</button>
-      <h3 class="modal-title">Cài đặt API &amp; Cá nhân hóa</h3>
-      <p class="modal-desc">Nhập API key Gemini (Google AI Studio) để bật tính năng chấm điểm thực. Key chỉ lưu trong bộ nhớ trình duyệt của bạn.</p>
-      <div class="form-group">
-        <label class="form-label" for="input-api-key">Gemini API Key</label>
-        <input class="form-input" id="input-api-key" type="password" placeholder="AIza..." />
-        <p class="form-hint">Lấy miễn phí tại Google AI Studio. Không chia sẻ key công khai.</p>
-      </div>
-      <hr class="modal-divider" />
-      <h4 class="modal-subtitle">Hồ sơ cá nhân</h4>
+      <h3 class="modal-title">Hồ sơ cá nhân</h3>
       <div class="form-group">
         <label class="form-label" for="input-user-name">Tên của bạn</label>
         <input class="form-input" id="input-user-name" type="text" placeholder="Nhập tên..." />
@@ -254,7 +170,7 @@
     </div>
   </dialog>
 
-  <!-- Toast thông báo -->
+  <!-- Toast -->
   <div class="toast" id="toast" aria-live="polite"></div>
 
   <script src="js/recorder.js"></script>
